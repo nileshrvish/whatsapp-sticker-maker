@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- peeled sticker -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M34,30h32c6.6,0 12,5.4 12,12v14L56,78H42c-6.6,0 -12,-5.4 -12,-12V34c0,-2.2 1.8,-4 4,-4z"/>
+    <path android:fillColor="#FFB8E6D2"
+        android:pathData="M78,56L56,78V64c0,-4.4 3.6,-8 8,-8z"/>
+    <!-- smile -->
+    <path android:fillColor="#FF0B6E4F"
+        android:pathData="M45,46m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0"/>
+    <path android:fillColor="#FF0B6E4F"
+        android:pathData="M61,46m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0"/>
+    <path android:strokeColor="#FF0B6E4F" android:strokeWidth="3.5" android:strokeLineCap="round"
+        android:pathData="M43,57c4,5 14,5 18,0"/>
+    <!-- sound wave -->
+    <path android:strokeColor="#FFFFD54F" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M70,30c3,3 3,9 0,12M75,26c5.5,5.5 5.5,14.5 0,20"/>
+</vector>

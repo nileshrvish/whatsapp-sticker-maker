@@ -40,6 +40,22 @@ object Exporter {
         }
     }
 
+    /** Saves a sticker's sound clip to the gallery once; returns where it lives. */
+    fun saveSoundClipOnce(context: Context, key: String, file: File): String {
+        val prefs = context.getSharedPreferences("exports", Context.MODE_PRIVATE)
+        prefs.getString(key, null)?.let { return it }
+        val where = saveToGallery(context, file, true)
+        prefs.edit().putString(key, where).apply()
+        return where
+    }
+
+    fun openWhatsApp(context: Context): Boolean {
+        val pkg = com.stickerstudio.app.whatsapp.WhatsApp.installedApps(context).firstOrNull() ?: return false
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
     fun share(context: Context, file: File, mime: String, targetPackage: String? = null) {
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         val intent = Intent(Intent.ACTION_SEND).apply {

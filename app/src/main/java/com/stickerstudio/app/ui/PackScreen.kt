@@ -318,7 +318,7 @@ private fun PackHeader(pack: StickerPack, repo: PackRepository, onAdd: () -> Uni
             Gap(8)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                 Text(
-                    "🔊 Stickers with a speaker badge have a sound clip. Tap one → “Save sound clip to gallery”, then in WhatsApp open the sticker tray → Create → choose that clip and keep its sound.",
+                    "🔊 Stickers with a speaker badge have a sound clip. Pack copies are silent – WhatsApp doesn't let apps add sound to packs yet. Tap a 🔊 sticker → “Send with sound in WhatsApp”, then stickers → Create → pick the clip with sound ON.",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp)
                 )
             }
@@ -336,6 +336,7 @@ private fun StickerDetailDialog(
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var playing by remember { mutableStateOf(false) }
     var showHowTo by remember { mutableStateOf(false) }
+    var savedAt by remember { mutableStateOf("") }
     DisposableEffect(Unit) { onDispose { player?.release() } }
     val file = repo.file(pack.id, s.file)
     val index = pack.stickers.indexOfFirst { it.file == s.file }
@@ -373,16 +374,21 @@ private fun StickerDetailDialog(
                             Text(if (playing) "Stop" else "Play sound")
                         }
                     }
+                    Text("The pack copy is silent (WhatsApp doesn't allow sound in third-party packs yet). " +
+                        "Send the sound version through WhatsApp's own sticker creator:",
+                        style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
                         scope.launch {
-                            val msg = runCatching {
-                                withContext(Dispatchers.IO) { Exporter.saveToGallery(context, repo.file(pack.id, s.soundVideo!!), true) }
-                            }.fold({ "Saved to $it" }, { "Save failed: ${it.message}" })
-                            onMessage(msg)
-                            showHowTo = true
+                            val r = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    Exporter.saveSoundClipOnce(context, "${pack.id}/${s.file}", repo.file(pack.id, s.soundVideo!!))
+                                }
+                            }
+                            r.onFailure { onMessage("Could not save clip: ${it.message}") }
+                            r.onSuccess { savedAt = it; showHowTo = true }
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Download, null); Gap(6); Text("Save sound clip to gallery")
+                        Icon(Icons.Default.GraphicEq, null); Gap(6); Text("Send with sound in WhatsApp")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
@@ -397,7 +403,6 @@ private fun StickerDetailDialog(
                             }
                         }) { Text("Save audio") }
                     }
-                    TextButton(onClick = { showHowTo = true }) { Text("How do I send it with sound?") }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -421,20 +426,24 @@ private fun StickerDetailDialog(
     )
     if (showHowTo) AlertDialog(
         onDismissRequest = { showHowTo = false },
-        title = { Text("Send it as a sound sticker") },
+        title = { Text("🔊 Clip ready – 4 taps in WhatsApp") },
         text = {
             Text(
-                "WhatsApp doesn't yet let other apps put sound into sticker packs, so the sound version is created " +
-                    "with WhatsApp's own sticker maker from the clip we saved:\n\n" +
-                    "1. Open a chat in WhatsApp → tap the sticker icon.\n" +
+                "Saved to: $savedAt\n\n" +
+                    "1. Open any chat → tap the sticker icon in the message box.\n" +
                     "2. Tap “Create” (+).\n" +
-                    "3. Choose the saved clip from Movies/Sticker Studio.\n" +
-                    "4. Keep / turn on the original sound (speaker icon) and send.\n" +
-                    "5. Long-press the sent sticker → Add to Favourites to reuse it.\n\n" +
-                    "The silent animated version is already in this pack."
+                    "3. Pick the clip (Movies › Sticker Studio, newest first).\n" +
+                    "4. Make sure the speaker icon is ON, then send.\n\n" +
+                    "Tip: long-press the sent sticker → Add to Favourites to reuse it with sound."
             )
         },
-        confirmButton = { TextButton(onClick = { showHowTo = false }) { Text("Got it") } }
+        confirmButton = {
+            TextButton(onClick = {
+                showHowTo = false
+                if (!Exporter.openWhatsApp(context)) onMessage("WhatsApp is not installed")
+            }) { Text("Open WhatsApp") }
+        },
+        dismissButton = { TextButton(onClick = { showHowTo = false }) { Text("Later") } }
     )
 }
 

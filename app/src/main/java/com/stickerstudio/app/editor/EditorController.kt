@@ -31,6 +31,7 @@ import com.stickerstudio.app.media.StillProvider
 import com.stickerstudio.app.media.Timeline
 import com.stickerstudio.app.media.VideoFrameProvider
 import com.stickerstudio.app.media.WebpCodec
+import com.stickerstudio.app.ui.Exporter
 import com.stickerstudio.app.util.Graphemes
 import com.stickerstudio.app.whatsapp.WhatsApp
 import kotlinx.coroutines.CancellationException
@@ -613,12 +614,17 @@ class EditorController(private val ctx: Context, val args: EditorArgs) {
                     video = File(dir, "sound.mp4")
                     Mp4Exporter.export(files, fMs, c.audio.videoBackground, enc, video) {}
                 }
-                repo.addSticker(args.packId, res.bytes, emojis, c.accessibilityText, tray, video, audio)
-                val fpsUsed = 1000 / (fMs * res.frameStep)
-                return buildString {
-                    append("Animated sticker saved · ${res.bytes.size / 1024} KB · ${res.frames} frames @ ~$fpsUsed fps")
-                    if (video != null) append(" · 🔊 sound clip ready")
+                val sticker = repo.addSticker(args.packId, res.bytes, emojis, c.accessibilityText, tray, video, audio)
+                if (sticker.soundVideo != null) {
+                    status("Saving sound clip to gallery…")
+                    val where = runCatching {
+                        Exporter.saveSoundClipOnce(ctx, "${args.packId}/${sticker.file}", repo.file(args.packId, sticker.soundVideo))
+                    }.getOrNull()
+                    return if (where != null) "🔊 Saved! Sound clip is in $where – in WhatsApp: stickers → Create → pick it to send WITH sound"
+                    else "🔊 Sticker saved – tap it and use “Send with sound”"
                 }
+                val fpsUsed = 1000 / (fMs * res.frameStep)
+                return "Animated sticker saved · ${res.bytes.size / 1024} KB · ${res.frames} frames @ ~$fpsUsed fps"
             } finally {
                 dir.deleteRecursively()
             }

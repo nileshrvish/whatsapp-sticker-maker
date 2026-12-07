@@ -15,8 +15,8 @@ android {
         applicationId = appId
         minSdk = 28
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
         manifestPlaceholders["contentProviderAuthority"] = providerAuthority
         buildConfigField("String", "CONTENT_PROVIDER_AUTHORITY", "\"$providerAuthority\"")
     }
@@ -65,4 +65,5 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     System.getProperty("webp.frames")?.let { systemProperty("webp.frames", it) }
+    System.getProperty("sticker.file")?.let { systemProperty("sticker.file", it) }
 }

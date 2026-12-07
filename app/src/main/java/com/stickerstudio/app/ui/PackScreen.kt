@@ -145,6 +145,29 @@ fun PackScreen(packId: String, flash: String?, onFlashShown: () -> Unit, onBack:
     val pickGif = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val k = pendingKind; if (uri != null && k != null) go(k, listOf(uri))
     }
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val msg = runCatching {
+                withContext(Dispatchers.IO) {
+                    val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                    val info = com.stickerstudio.app.data.StickerImport.inspect(bytes)
+                    val limit = if (pack.animated) WhatsApp.ANIMATED_MAX_BYTES else WhatsApp.STATIC_MAX_BYTES
+                    require(info.width == 512 && info.height == 512) { "Sticker must be 512×512 (this one is ${info.width}×${info.height})" }
+                    require(info.animated == pack.animated) {
+                        if (pack.animated) "This file is a static sticker – import it into a static pack" else "This file is animated – import it into an animated pack"
+                    }
+                    require(bytes.size <= limit) { "File is ${bytes.size / 1024} KB, WhatsApp allows ${limit / 1024} KB" }
+                    val tray = android.graphics.ImageDecoder.decodeBitmap(
+                        android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
+                    ) { d, _, _ -> d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
+                    repo.addSticker(pack.id, bytes, listOf(if (info.hasSoundTag) "🔊" else "😀"), "", tray, null, null)
+                    if (info.hasSoundTag) "Imported as-is · sound tag kept 🔊" else "Imported as-is"
+                }
+            }.getOrElse { "Import failed: ${it.message}" }
+            snack.showSnackbar(msg)
+        }
+    }
     val addToWhatsApp = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         scope.launch {
             if (res.resultCode == Activity.RESULT_OK) snack.showSnackbar("Pack added to WhatsApp 🎉")
@@ -254,6 +277,16 @@ fun PackScreen(packId: String, flash: String?, onFlashShown: () -> Unit, onBack:
                     modifier = Modifier.clickable { showCreate = false; launchFor(k) }
                 )
             }
+            ListItem(
+                headlineContent = { Text("Import sticker file (keep as-is)") },
+                supportingContent = { Text("Add a ready-made 512×512 .webp without re-encoding – keeps any tags inside it") },
+                leadingContent = { Icon(Icons.Default.Download, null, tint = MaterialTheme.colorScheme.primary) },
+                modifier = Modifier.clickable {
+                    showCreate = false
+                    if (pack.stickers.size >= PackRepository.MAX_STICKERS) scope.launch { snack.showSnackbar("This pack already has 30 stickers") }
+                    else importFile.launch(arrayOf("image/webp", "application/octet-stream"))
+                }
+            )
             if (!pack.animated) Text(
                 "Want motion or 🔊 sound? Create an Animated pack – WhatsApp doesn't allow mixing static and animated stickers in one pack.",
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(20.dp)

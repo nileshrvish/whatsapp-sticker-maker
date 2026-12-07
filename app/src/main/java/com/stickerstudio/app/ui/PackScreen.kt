@@ -314,13 +314,27 @@ private fun PackHeader(pack: StickerPack, repo: PackRepository, onAdd: () -> Uni
         Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
             Text(if (ready) "Add to WhatsApp" else "Add to WhatsApp (needs ${PackRepository.MIN_STICKERS - pack.stickers.size} more)")
         }
-        if (pack.stickers.any { it.hasSound }) {
+        val soundStickers = pack.stickers.filter { it.hasSound }
+        if (soundStickers.isNotEmpty()) {
+            val context = LocalContext.current
             Gap(8)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
-                Text(
-                    "🔊 Stickers with a speaker badge have a sound clip. Pack copies are silent – WhatsApp doesn't let apps add sound to packs yet. Tap a 🔊 sticker → “Send with sound in WhatsApp”, then stickers → Create → pick the clip with sound ON.",
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp)
-                )
+                Column(Modifier.padding(12.dp)) {
+                    Text("🔊 Get your stickers WITH sound", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Pack copies are silent. If your WhatsApp has no sound option in Create, send the clips to a friend who has it – " +
+                            "they make the sound stickers and send them back. Then tap each one in your chat → Add to Favourites / sticker pack.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Gap(8)
+                    Button(onClick = {
+                        if (!Exporter.askFriendForSoundSticker(context, soundStickers.map { repo.file(pack.id, it.soundVideo!!) }))
+                            android.widget.Toast.makeText(context, "WhatsApp is not installed", android.widget.Toast.LENGTH_SHORT).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Share, null); Gap(6)
+                        Text(if (soundStickers.size == 1) "Ask a friend to add sound" else "Ask a friend to add sound (${soundStickers.size} clips)")
+                    }
+                }
             }
         }
     }
@@ -337,6 +351,7 @@ private fun StickerDetailDialog(
     var playing by remember { mutableStateOf(false) }
     var showHowTo by remember { mutableStateOf(false) }
     var savedAt by remember { mutableStateOf("") }
+    var showFriendTip by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { player?.release() } }
     val file = repo.file(pack.id, s.file)
     val index = pack.stickers.indexOfFirst { it.file == s.file }
@@ -374,10 +389,15 @@ private fun StickerDetailDialog(
                             Text(if (playing) "Stop" else "Play sound")
                         }
                     }
-                    Text("The pack copy is silent (WhatsApp doesn't allow sound in third-party packs yet). " +
-                        "Send the sound version through WhatsApp's own sticker creator:",
+                    Text("The pack copy is silent (WhatsApp doesn't allow sound in third-party packs yet).",
                         style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
+                        if (Exporter.askFriendForSoundSticker(context, listOf(repo.file(pack.id, s.soundVideo!!)))) showFriendTip = true
+                        else onMessage("WhatsApp is not installed")
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Share, null); Gap(6); Text("Ask a friend to add sound")
+                    }
+                    OutlinedButton(onClick = {
                         scope.launch {
                             val r = runCatching {
                                 withContext(Dispatchers.IO) {
@@ -388,7 +408,7 @@ private fun StickerDetailDialog(
                             r.onSuccess { savedAt = it; showHowTo = true }
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.GraphicEq, null); Gap(6); Text("Send with sound in WhatsApp")
+                        Icon(Icons.Default.GraphicEq, null); Gap(6); Text("My WhatsApp has the sound option")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
@@ -423,6 +443,18 @@ private fun StickerDetailDialog(
                 }
             }
         }
+    )
+    if (showFriendTip) AlertDialog(
+        onDismissRequest = { showFriendTip = false },
+        title = { Text("When your friend sends it back 💌") },
+        text = {
+            Text(
+                "1. Open the chat and tap the sound sticker they sent.\n" +
+                    "2. Tap “Add to Favourites” (or “Add to sticker pack”).\n" +
+                    "3. It's now in YOUR sticker tray with sound 🔊 – send it to anyone, as many times as you like."
+            )
+        },
+        confirmButton = { TextButton(onClick = { showFriendTip = false }) { Text("Got it") } }
     )
     if (showHowTo) AlertDialog(
         onDismissRequest = { showHowTo = false },

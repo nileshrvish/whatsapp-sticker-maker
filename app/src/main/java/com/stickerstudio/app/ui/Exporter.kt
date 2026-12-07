@@ -56,6 +56,27 @@ object Exporter {
         return true
     }
 
+    const val FRIEND_REQUEST =
+        "Hey! 🙏 Can you turn this into a sound sticker for me? My WhatsApp doesn't have the sound option yet 😅\n\n" +
+            "1. Open the video → ⋮ → Save (so it's in your gallery)\n" +
+            "2. Stickers → Create → pick the video\n" +
+            "3. Keep the sound ON 🔊 and send it back to me\n\nThank you! 💛"
+
+    /** Sends sound clips straight into WhatsApp's chat picker with a ready-made request message. */
+    fun askFriendForSoundSticker(context: Context, clips: List<File>): Boolean {
+        val pkg = com.stickerstudio.app.whatsapp.WhatsApp.installedApps(context).firstOrNull() ?: return false
+        val uris = ArrayList(clips.map { FileProvider.getUriForFile(context, context.packageName + ".files", it) })
+        val intent = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+        else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        intent.type = "video/mp4"
+        intent.putExtra(Intent.EXTRA_TEXT, FRIEND_REQUEST)
+        intent.setPackage(pkg)
+        intent.clipData = android.content.ClipData.newRawUri("", uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        return true
+    }
+
     fun share(context: Context, file: File, mime: String, targetPackage: String? = null) {
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
